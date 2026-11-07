@@ -139,6 +139,19 @@
   const board = $('board');
   const sheet = $('settings');
 
+  // ---------- Aparelho (iPhone/iPad têm regras próprias) ----------
+  const IOS = /iP(hone|ad|od)/.test(navigator.userAgent)
+    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); // iPad se apresenta como Mac
+  const STANDALONE = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const root = document.documentElement;
+  // iPhone não tem tela cheia para páginas; no app instalado ela já é cheia
+  const canFullscreen = !STANDALONE && !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+  const fsElement = () => document.fullscreenElement || document.webkitFullscreenElement;
+  // iOS não tem navigator.vibrate; no iOS 18+ um "switch" nativo dá um toque háptico
+  const canHaptic = !!navigator.vibrate || (IOS && 'switch' in document.createElement('input'));
+  const needsMotionPermission = typeof DeviceMotionEvent !== 'undefined'
+    && typeof DeviceMotionEvent.requestPermission === 'function';
+
   // ================= TELA INICIAL =================
 
   // divide a tela em retângulos o mais quadrados possível
@@ -258,30 +271,86 @@
   }
 
   // ---------- Som (gerado na hora, sem arquivos) ----------
+  // No iOS o áudio só toca depois de um toque na tela e "dorme" quando o app vai
+  // para segundo plano; por isso ele é destravado e retomado a cada toque.
   let audio;
-  function rattle(ms) {
-    if (!state.sound) return;
-    try {
-      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
-      const now = audio.currentTime;
-      const hits = Math.min(10, 3 + dice.length);
-      for (let i = 0; i < hits; i++) {
-        const t = now + (i / hits) * (ms / 1000) * (0.6 + Math.random() * 0.4);
+  let clicks = [];
+  let audioReady = false;
+  try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch { /* sem suporte */ }
+
+  function audioCtx() {
+    if (!audio) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      audio = new AC();
+      // alguns ruídos curtos prontos (mais leve que criar a cada batida)
+      clicks = Array.from({ length: 4 }, () => {
         const buf = audio.createBuffer(1, Math.ceil(audio.sampleRate * 0.03), audio.sampleRate);
         const data = buf.getChannelData(0);
         for (let s = 0; s < data.length; s++) data[s] = (Math.random() * 2 - 1) * (1 - s / data.length) ** 3;
-        const src = audio.createBufferSource();
-        src.buffer = buf;
-        const band = audio.createBiquadFilter();
+        return buf;
+      });
+    }
+    if (audio.state !== 'running') audio.resume().catch(() => {});
+    return audio;
+  }
+
+  function unlockAudio() {
+    if (!state.sound || (audioReady && audio?.state === 'running')) return;
+    const a = audioCtx();
+    if (!a) return;
+    // um som vazio dentro do toque libera o áudio no Safari
+    const src = a.createBufferSource();
+    src.buffer = a.createBuffer(1, 1, a.sampleRate);
+    src.connect(a.destination);
+    src.start(0);
+    audioReady = true;
+  }
+  ['touchend', 'pointerup', 'keydown'].forEach((t) => addEventListener(t, unlockAudio, { capture: true, passive: true }));
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) audioReady = false; // ao voltar, destrava de novo
+  });
+
+  function rattle(ms) {
+    if (!state.sound) return;
+    try {
+      const a = audioCtx();
+      if (!a) return;
+      const now = a.currentTime + 0.02;
+      const hits = Math.min(10, 3 + dice.length);
+      for (let i = 0; i < hits; i++) {
+        const t = now + (i / hits) * (ms / 1000) * (0.6 + Math.random() * 0.4);
+        const src = a.createBufferSource();
+        src.buffer = clicks[i % clicks.length];
+        const band = a.createBiquadFilter();
         band.type = 'bandpass';
         band.frequency.value = 1800 + Math.random() * 2600;
         band.Q.value = 3;
-        const gain = audio.createGain();
+        const gain = a.createGain();
         gain.gain.value = 0.5;
-        src.connect(band).connect(gain).connect(audio.destination);
+        src.connect(band).connect(gain).connect(a.destination);
         src.start(t);
       }
     } catch { /* sem áudio */ }
+  }
+
+  // ---------- Vibração ----------
+  let hapticSwitch;
+  function haptic(ms) {
+    if (!state.vibrate || !canHaptic) return;
+    if (navigator.vibrate) { navigator.vibrate(ms); return; }
+    // iOS 18+: clicar num interruptor nativo escondido gera o toque do Taptic Engine
+    if (!hapticSwitch) {
+      hapticSwitch = document.createElement('label');
+      hapticSwitch.ariaHidden = 'true';
+      hapticSwitch.style.display = 'none';
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      input.setAttribute('switch', '');
+      hapticSwitch.appendChild(input);
+      document.body.appendChild(hapticSwitch);
+    }
+    try { hapticSwitch.click(); } catch { /* sem háptico */ }
   }
 
   // ---------- Rolagem: o dado "vira" de lado algumas vezes até parar ----------
@@ -308,13 +377,16 @@
     const shared = pick(MULTI);
     const result = dice.map((d, i) => (which.includes(i) ? { ...d, value: randomValue(), color: colorFor(shared) } : d));
 
-    const reduce = state.anim === 'none' || matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const steps = reduce ? 0 : state.anim === 'reduced' ? 1 : 3 + randInt(2);
+    // "Reduzir movimento" do sistema (comum no iPhone) troca a animação completa pela reduzida,
+    // em vez de cortar tudo; "Nenhuma" no app desliga de vez.
+    const systemReduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const steps = state.anim === 'none' ? 0
+      : (state.anim === 'reduced' || systemReduce) ? 1 : 3 + randInt(2);
     const step = STEP_MS[state.speed] || STEP_MS.normal;
     const totalMs = Math.max(150, steps * step + step * 1.4);
 
     rattle(totalMs);
-    if (state.vibrate && navigator.vibrate) navigator.vibrate(25);
+    haptic(25);
 
     if (steps === 0) {
       dice = result;
@@ -332,7 +404,7 @@
       dice = result;
     }
 
-    if (state.vibrate && navigator.vibrate) navigator.vibrate(12);
+    if (navigator.vibrate) haptic(12); // no iOS um toque só, no começo
     tintButtons();
     updateTotal();
     label();
@@ -404,8 +476,8 @@
     $('pipSel').value = state.pip;
     $('pipVal').textContent = PIPS[state.pip].name;
     $('outlineToggle').checked = state.outline;
-    $('fullscreenToggle').checked = !!document.fullscreenElement;
-    $('fullscreenToggle').disabled = !document.documentElement.requestFullscreen;
+    $('fullscreenToggle').checked = !!fsElement();
+    $('fullscreenToggle').closest('.item').hidden = !canFullscreen;
 
     $('animSel').value = state.anim;
     $('animVal').textContent = textOf($('animSel'));
@@ -418,6 +490,7 @@
 
     $('soundToggle').checked = state.sound;
     $('vibrateToggle').checked = state.vibrate;
+    $('vibrateToggle').closest('.item').hidden = !canHaptic;
     $('totalToggle').checked = state.total;
   }
 
@@ -470,12 +543,13 @@
   $('outlineToggle').addEventListener('change', (e) => { state.outline = e.target.checked; repaint(); });
   $('fullscreenToggle').addEventListener('change', async (e) => {
     try {
-      if (e.target.checked) await document.documentElement.requestFullscreen();
-      else if (document.fullscreenElement) await document.exitFullscreen();
+      if (e.target.checked) await (root.requestFullscreen || root.webkitRequestFullscreen).call(root);
+      else if (fsElement()) await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
     } catch { /* o navegador recusou */ }
     sync();
   });
   document.addEventListener('fullscreenchange', sync);
+  document.addEventListener('webkitfullscreenchange', sync);
 
   $('animSel').addEventListener('change', (e) => { state.anim = e.target.value; save(); sync(); });
   $('speedSel').addEventListener('change', (e) => { state.speed = e.target.value; save(); sync(); });
@@ -487,14 +561,28 @@
     repaint();
   });
   $('shakeToggle').addEventListener('change', async (e) => {
-    if (e.target.checked && typeof DeviceMotionEvent !== 'undefined' && DeviceMotionEvent.requestPermission) {
-      try {
-        if (await DeviceMotionEvent.requestPermission() !== 'granted') e.target.checked = false;
-      } catch { e.target.checked = false; }
+    if (e.target.checked && needsMotionPermission) {
+      if (!(await askMotion())) {
+        e.target.checked = false;
+        if (!isSecureContext) alert('No iPhone/iPad, "Agite para rolar" só funciona com o site aberto em https.');
+      }
     }
     state.shake = e.target.checked;
     save();
   });
+
+  // iOS pede permissão do sensor de movimento a cada abertura do app, e só dentro de um toque
+  let motionGranted = !needsMotionPermission;
+  async function askMotion() {
+    try { motionGranted = (await DeviceMotionEvent.requestPermission()) === 'granted'; } catch { motionGranted = false; }
+    return motionGranted;
+  }
+  if (needsMotionPermission) {
+    addEventListener('pointerup', function again() {
+      if (motionGranted) { removeEventListener('pointerup', again); return; }
+      if (state.shake && !document.querySelector('dialog[open]')) askMotion();
+    }, { passive: true });
+  }
   $('soundToggle').addEventListener('change', (e) => { state.sound = e.target.checked; save(); });
   $('vibrateToggle').addEventListener('change', (e) => { state.vibrate = e.target.checked; save(); });
   $('totalToggle').addEventListener('change', (e) => { state.total = e.target.checked; save(); updateTotal(); });
@@ -507,6 +595,7 @@
   function openEditor() {
     draft = state.faces.map((f) => ({ ...f }));
     fi = 0;
+    resetFaceUi();
     renderEditor();
     editor.showModal();
   }
@@ -523,9 +612,13 @@
     if (f.img) { const img = document.createElement('img'); img.src = f.img; img.alt = ''; prev.appendChild(img); }
     else if (f.emoji) prev.appendChild(el('span', 'emoji', f.emoji));
     else prev.appendChild(el('span', 'placeholder'));
-    const type = f.img ? 'photo' : f.emoji ? 'emoji' : 'none';
+    const pending = editor.dataset.pick || '';
+    const type = f.img ? 'photo' : f.emoji ? 'emoji' : pending || 'none';
     $('imgTypeSel').value = type;
-    $('imgTypeVal').textContent = f.img ? 'Foto' : f.emoji ? 'Emoji' : 'Sem imagem';
+    $('imgTypeVal').textContent = f.img ? 'Foto' : f.emoji ? 'Emoji'
+      : pending === 'camera' ? 'Câmera' : pending === 'photo' ? 'Biblioteca de fotos' : 'Sem imagem';
+    // botões visíveis: no iOS o seletor nem sempre consegue abrir a galeria sozinho
+    $('pickRow').hidden = !(f.img || pending);
     $('emojiField').hidden = type !== 'emoji' && !$('emojiField').dataset.forced;
     $('emojiInput').value = f.emoji;
     $('textLabel').textContent = `Texto do valor ${n}`;
@@ -557,16 +650,19 @@
   }
 
   $('facesRow').addEventListener('click', openEditor);
-  $('facePrev').addEventListener('click', () => { if (fi > 0) { fi--; delete $('emojiField').dataset.forced; renderEditor(); } });
-  $('faceNext').addEventListener('click', () => { if (fi < draft.length - 1) { fi++; delete $('emojiField').dataset.forced; renderEditor(); } });
+  const resetFaceUi = () => { delete $('emojiField').dataset.forced; delete editor.dataset.pick; };
+  $('facePrev').addEventListener('click', () => { if (fi > 0) { fi--; resetFaceUi(); renderEditor(); } });
+  $('faceNext').addEventListener('click', () => { if (fi < draft.length - 1) { fi++; resetFaceUi(); renderEditor(); } });
   $('imgTypeSel').addEventListener('change', (e) => {
     const f = draft[fi];
     const v = e.target.value;
-    delete $('emojiField').dataset.forced;
+    resetFaceUi();
     if (v === 'none') { f.img = ''; f.emoji = ''; }
     if (v === 'emoji') { f.img = ''; $('emojiField').dataset.forced = '1'; renderEditor(); $('emojiInput').focus(); return; }
-    if (v === 'photo') { $('photoInput').click(); }
-    if (v === 'camera') { $('cameraInput').click(); }
+    if (v === 'photo' || v === 'camera') {
+      editor.dataset.pick = v;
+      $(v === 'photo' ? 'photoInput' : 'cameraInput').click();
+    }
     renderEditor();
   });
   ['photoInput', 'cameraInput'].forEach((id) => $(id).addEventListener('change', async (e) => {
@@ -576,6 +672,7 @@
     try {
       draft[fi].img = await loadImage(file);
       draft[fi].emoji = '';
+      delete editor.dataset.pick;
     } catch { alert('Não deu para abrir essa imagem.'); }
     renderEditor();
   }));
@@ -730,19 +827,33 @@
   }
   sheet.querySelector('[data-sec="save"]').addEventListener('click', showDbInfo);
 
+  // começa a exportar já no toque, para o arquivo estar pronto quando o clique acontecer
+  // (o iOS só abre o "Compartilhar" se for logo depois do toque)
+  let exporting = null;
+  $('exportDb').addEventListener('pointerdown', () => { if (DB.on) exporting = DB.call('exportDb'); });
   $('exportDb').addEventListener('click', async () => {
+    const name = `dados-${new Date().toISOString().slice(0, 10)}.sqlite`;
     try {
-      const bytes = await DB.call('exportDb');
-      const url = URL.createObjectURL(new Blob([bytes], { type: 'application/x-sqlite3' }));
+      const bytes = await (exporting || DB.call('exportDb'));
+      exporting = null;
+      const file = new File([bytes], name, { type: 'application/x-sqlite3' });
+      if (IOS && navigator.canShare?.({ files: [file] })) {
+        try { await navigator.share({ files: [file], title: 'Banco do Dados' }); return; } catch (err) {
+          if (err.name === 'AbortError') return; // a pessoa fechou o menu
+        }
+      }
+      const url = URL.createObjectURL(file);
       const a = el('a');
       a.href = url;
-      a.download = `dados-${new Date().toISOString().slice(0, 10)}.sqlite`;
+      a.download = name;
       document.body.appendChild(a);
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 5000);
-    } catch (e) { alert('Não deu para exportar o banco.'); console.warn(e); }
+    } catch (e) { exporting = null; alert('Não deu para exportar o banco.'); console.warn(e); }
   });
+  // o seletor de arquivos do iOS esconde extensões que ele não conhece; o worker confere o arquivo
+  if (IOS) $('importInput').removeAttribute('accept');
   $('importDb').addEventListener('click', () => $('importInput').click());
   $('importInput').addEventListener('change', async (e) => {
     const file = e.target.files?.[0];
@@ -804,10 +915,20 @@
   });
 
   let resizeTimer;
-  addEventListener('resize', () => {
-    clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(layout, 80);
-  });
+  const relayout = (ms) => { clearTimeout(resizeTimer); resizeTimer = setTimeout(layout, ms); };
+  addEventListener('resize', () => relayout(80));
+  // no iOS o tamanho novo da tela chega um pouco depois de girar
+  addEventListener('orientationchange', () => relayout(350));
+
+  // faz o :active (botão afundando) funcionar no Safari do iOS
+  document.addEventListener('touchstart', () => {}, { passive: true });
+  // depois que o teclado do iOS fecha, a página às vezes fica deslocada
+  document.addEventListener('focusout', () => setTimeout(() => {
+    if (!(document.activeElement instanceof HTMLInputElement)) scrollTo(0, 0);
+  }, 60));
+
+  // pede ao navegador para não apagar os dados salvos (o Safari apaga sites pouco usados)
+  navigator.storage?.persist?.().catch(() => {});
 
   if ('serviceWorker' in navigator) {
     addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));

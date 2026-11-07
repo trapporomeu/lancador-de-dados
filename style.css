@@ -11,17 +11,37 @@
 }
 
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; }
+html, body { margin: 0; height: 100%; overscroll-behavior: none; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 
 body {
+  /* fixo: no iOS impede o "elástico" da página e o deslocamento depois do teclado */
+  position: fixed;
+  inset: 0;
   background: #1e1f24;
   font-family: Roboto, -apple-system, "SF Pro Text", system-ui, "Segoe UI", sans-serif;
   -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;   /* sem menu de toque longo nos dados */
   overflow: hidden;
+  -webkit-user-select: none;
   user-select: none;
+  touch-action: manipulation;    /* sem zoom de toque duplo ao rolar rápido */
 }
 
 button, input, output, select { font: inherit; color: inherit; }
+input { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+input[type="text"], input[type="number"] { -webkit-appearance: none; appearance: none; }
+
+/* escondido, mas ainda "clicável" (o iOS não abre seletores com display: none) */
+.vh {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  pointer-events: none;
+}
 button { cursor: pointer; border: 0; background: none; touch-action: manipulation; padding: 0; }
 
 /* ================= TELA INICIAL ================= */
@@ -156,7 +176,8 @@ button { cursor: pointer; border: 0; background: none; touch-action: manipulatio
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 18px;
+  /* no iPhone deitado, foge do entalhe/ilha da câmera */
+  padding: 0 max(18px, env(safe-area-inset-right)) 0 max(18px, env(safe-area-inset-left));
   pointer-events: none;
 }
 .round {
@@ -166,12 +187,13 @@ button { cursor: pointer; border: 0; background: none; touch-action: manipulatio
   border-radius: 50%;
   display: grid;
   place-items: center;
+  background: rgba(0, 0, 0, .38); /* iOS antigo sem color-mix */
   background: color-mix(in srgb, var(--under, #4fb0d4) 58%, #000);
   color: #fff;
   transition: transform .1s, background-color .15s;
 }
 .round:active { transform: scale(.9); }
-.round:disabled { background: color-mix(in srgb, var(--under, #4fb0d4) 86%, #000); cursor: default; }
+.round:disabled { background: rgba(0, 0, 0, .18); background: color-mix(in srgb, var(--under, #4fb0d4) 86%, #000); cursor: default; }
 .round:disabled svg { opacity: .35; }
 .round:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .round svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
@@ -209,7 +231,12 @@ button { cursor: pointer; border: 0; background: none; touch-action: manipulatio
 }
 
 .grabber { flex: none; width: 38px; height: 5px; margin: 8px auto 4px; border-radius: 3px; background: #c7c7cc; }
-.scroll { overflow-y: auto; padding: 8px 14px 6px; }
+.scroll {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 8px max(14px, env(safe-area-inset-right)) 6px max(14px, env(safe-area-inset-left));
+}
 
 .list { background: var(--sheet); border-radius: 12px; overflow: hidden; }
 
@@ -319,6 +346,7 @@ button { cursor: pointer; border: 0; background: none; touch-action: manipulatio
   width: min(440px, calc(100vw - 24px));
   max-height: calc(100dvh - 24px);
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 18px;
   border: 0;
   border-radius: 24px;
@@ -386,6 +414,10 @@ button { cursor: pointer; border: 0; background: none; touch-action: manipulatio
   font-size: 16px;
   user-select: text;
 }
+.pick-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.pick-row[hidden] { display: none; }
+.btn.pick { padding: 12px; background: var(--sheet-bg); color: var(--accent); text-align: center; font-weight: 500; cursor: pointer; }
+.btn.pick:active { filter: brightness(.95); }
 .emoji-field { margin-top: 10px; }
 .emoji-field[hidden] { display: none; }
 .emoji-field input { font-size: 22px; text-align: center; }

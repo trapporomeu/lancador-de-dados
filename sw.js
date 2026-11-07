@@ -1,4 +1,4 @@
-const CACHE = 'dados-v8';
+const CACHE = 'dados-v9';
 const ASSETS = [
   './', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'favicon.ico',
   'db-worker.js', 'lib/sqlite/sqlite3.js', 'lib/sqlite/sqlite3.wasm',

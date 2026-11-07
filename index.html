@@ -11,6 +11,8 @@
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="format-detection" content="telephone=no">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Dados">
   <link rel="stylesheet" href="style.css">
@@ -192,7 +194,7 @@
           </div>
           <button class="item sub" id="exportDb" hidden><span class="txt">Exportar banco (.sqlite)</span></button>
           <button class="item sub" id="importDb" hidden><span class="txt">Importar banco (.sqlite)</span></button>
-          <input id="importInput" type="file" accept=".sqlite,.sqlite3,.db,application/x-sqlite3,application/vnd.sqlite3" hidden>
+          <input id="importInput" type="file" accept=".sqlite,.sqlite3,.db,application/x-sqlite3,application/vnd.sqlite3" class="vh" tabindex="-1" aria-hidden="true">
         </div>
 
         <!-- Mostrar total -->
@@ -228,8 +230,12 @@
       <div class="emoji-field" id="emojiField" hidden>
         <input id="emojiInput" type="text" maxlength="8" placeholder="Digite ou cole um emoji 🎲" aria-label="Emoji" autocomplete="off">
       </div>
-      <input id="photoInput" type="file" accept="image/*" hidden>
-      <input id="cameraInput" type="file" accept="image/*" capture="environment" hidden>
+      <div class="pick-row" id="pickRow" hidden>
+        <label for="photoInput" class="btn pick">Escolher foto</label>
+        <label for="cameraInput" class="btn pick">Tirar foto</label>
+      </div>
+      <input id="photoInput" class="vh" type="file" accept="image/*" tabindex="-1" aria-hidden="true">
+      <input id="cameraInput" class="vh" type="file" accept="image/*" capture="environment" tabindex="-1" aria-hidden="true">
       <div class="text-field">
         <div class="text-head"><span id="textLabel">Texto do valor 1</span><span id="textCount">0/25</span></div>
         <input id="textInput" type="text" maxlength="25" placeholder="Sem texto definido" autocomplete="off">

@@ -1,0 +1,2 @@
+SQLite WebAssembly — @sqlite.org/sqlite-wasm 3.53.4-build2 (Apache-2.0 / SQLite é domínio público).
+Arquivos copiados de dist/ do pacote npm, sem alterações.

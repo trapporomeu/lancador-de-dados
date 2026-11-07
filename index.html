@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Dados</title>
+  <meta name="description" content="Lançador de dados: de 1 a 40 dados, com pontos, números, emojis, textos ou fotos. Funciona offline.">
+  <meta name="theme-color" content="#1e1f24">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Dados">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Tela inicial: cada retângulo é um dado -->
+  <main id="board" class="board" aria-label="Dados"></main>
+
+  <div id="total" class="total" hidden aria-live="polite"></div>
+
+  <nav class="bar" aria-label="Controles">
+    <button id="rollBtn" class="round" aria-label="Rolar os dados">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path class="fill" d="M3.2 6.3l4.2-2.4 4.2 2.4-4.2 2.4z"/>
+        <path class="fill dim" d="M3.2 6.3v4.8l4.2 2.4V8.7z"/>
+        <path class="fill dimmer" d="M11.6 6.3v4.8l-4.2 2.4V8.7z"/>
+        <path class="fill" d="M12.4 13.1l4.2-2.4 4.2 2.4-4.2 2.4z"/>
+        <path class="fill dim" d="M12.4 13.1v4.8l4.2 2.4v-4.8z"/>
+        <path class="fill dimmer" d="M20.8 13.1v4.8l-4.2 2.4v-4.8z"/>
+      </svg>
+    </button>
+    <button id="minusBtn" class="round" aria-label="Menos um dado">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>
+    </button>
+    <button id="plusBtn" class="round" aria-label="Mais um dado">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+    <button id="settingsBtn" class="round" aria-label="Ajustes" aria-haspopup="dialog">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+    </button>
+  </nav>
+
+  <!-- ================= MENU ================= -->
+  <dialog id="settings" class="sheet" aria-label="Ajustes">
+    <div class="grabber" aria-hidden="true"></div>
+    <div class="scroll">
+      <div class="list">
+
+        <!-- Número de dados -->
+        <label class="item">
+          <span class="ico" style="--i:#d9914a"><svg viewBox="0 0 24 24"><rect x="3" y="8" width="9" height="9" rx="2" transform="rotate(-14 7.5 12.5)"/><rect x="11" y="5" width="9" height="9" rx="2" transform="rotate(16 15.5 9.5)"/><circle cx="7.5" cy="12.5" r="1.1" class="fill"/><circle cx="14" cy="8" r="1" class="fill"/><circle cx="17" cy="11" r="1" class="fill"/></svg></span>
+          <span class="txt">Número de dados</span>
+          <span class="val" id="countVal"></span>
+          <select id="countSel" class="native" aria-label="Número de dados"></select>
+        </label>
+
+        <!-- Valores dos dados -->
+        <button class="item head" data-sec="values" aria-expanded="false">
+          <span class="ico" style="--i:#c9c24a"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/><path d="M5.2 8.5c.3-2.5 3.6-2.5 3.6-.6 0 1.2-3.6 1.6-3.6 3.1M15 18.5l2-4 2 4M15.6 17.4h2.8"/><circle cx="16" cy="6" r="1" class="fill"/><circle cx="18.2" cy="8" r="1" class="fill"/><circle cx="7" cy="17" r="2.6"/></svg></span>
+          <span class="txt">Valores dos dados</span><span class="chev"></span>
+        </button>
+        <div class="sec" id="sec-values" hidden>
+          <label class="item sub">
+            <span class="txt">Usar valores personalizados de dados</span>
+            <span class="switch"><input type="checkbox" id="customToggle"><i></i></span>
+          </label>
+          <label class="item sub" id="rangeRow">
+            <span class="txt">Valores dos dados</span>
+            <span class="val" id="rangeVal"></span>
+            <select id="rangeSel" class="native" aria-label="Valores dos dados"></select>
+          </label>
+          <div class="item sub stack" id="rangeCustom">
+            <span class="txt">Intervalo personalizado</span>
+            <div class="field-row">
+              <label for="minInput">De</label><input id="minInput" type="number" inputmode="numeric" min="0" max="9999">
+              <label for="maxInput">até</label><input id="maxInput" type="number" inputmode="numeric" min="1" max="10000">
+            </div>
+          </div>
+          <button class="item sub" id="facesRow">
+            <span class="txt">Valores personalizados de dados</span>
+            <span class="val" id="facesVal"></span>
+          </button>
+        </div>
+
+        <!-- Aparência -->
+        <button class="item head" data-sec="look" aria-expanded="false">
+          <span class="ico" style="--i:#8cc65a"><svg viewBox="0 0 24 24"><path d="M19.5 3.5l1 1L11 15l-2.5.5L9 13z"/><path d="M8 15.5c-2 0-3.5 1.4-3.5 3.5 0 .8-.5 1.5-1.5 1.5 1 1 2.5 1.5 4 1.5 2.2 0 4-1.6 4-3.8"/></svg></span>
+          <span class="txt">Aparência</span><span class="chev"></span>
+        </button>
+        <div class="sec" id="sec-look" hidden>
+          <label class="item sub">
+            <span class="txt">Tipo de apresentação dos dados</span>
+            <span class="val" id="styleVal"></span>
+            <select id="styleSel" class="native" aria-label="Tipo de apresentação dos dados">
+              <option value="pips">Pontos</option>
+              <option value="number">Número</option>
+            </select>
+          </label>
+          <label class="item sub">
+            <span class="txt">Mesmas cores em todos os dados</span>
+            <span class="switch"><input type="checkbox" id="sameColorToggle"><i></i></span>
+          </label>
+          <label class="item sub">
+            <span class="txt">Cor dos dados</span>
+            <span class="val" id="colorVal"></span>
+            <select id="colorSel" class="native" aria-label="Cor dos dados"></select>
+          </label>
+          <label class="item sub">
+            <span class="txt">Cor do ponto/número</span>
+            <span class="val" id="pipVal"></span>
+            <select id="pipSel" class="native" aria-label="Cor do ponto ou número">
+              <option value="black">Preto</option>
+              <option value="white">Branco</option>
+              <option value="lighten">Clarear</option>
+              <option value="darken">Escurecer</option>
+            </select>
+          </label>
+          <label class="item sub">
+            <span class="txt">Mostrar contornos</span>
+            <span class="switch"><input type="checkbox" id="outlineToggle"><i></i></span>
+          </label>
+          <label class="item sub">
+            <span class="txt">Tela cheia</span>
+            <span class="switch"><input type="checkbox" id="fullscreenToggle"><i></i></span>
+          </label>
+        </div>
+
+        <!-- Animação e rolagem -->
+        <button class="item head" data-sec="anim" aria-expanded="false">
+          <span class="ico" style="--i:#6db3cf"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="8" height="8" rx="2" transform="rotate(-15 8 8)"/><rect x="11" y="11" width="9" height="9" rx="2" transform="rotate(12 15.5 15.5)"/><path d="M3 15a5 5 0 0 0 4 5M17 3a5 5 0 0 1 4 4"/></svg></span>
+          <span class="txt">Animação e rolagem</span><span class="chev"></span>
+        </button>
+        <div class="sec" id="sec-anim" hidden>
+          <label class="item sub">
+            <span class="txt">Animação</span>
+            <span class="val" id="animVal"></span>
+            <select id="animSel" class="native" aria-label="Animação">
+              <option value="full">Completa</option>
+              <option value="reduced">Reduzida</option>
+              <option value="none">Nenhuma</option>
+            </select>
+          </label>
+          <label class="item sub">
+            <span class="txt">Velocidade da animação</span>
+            <span class="val" id="speedVal"></span>
+            <select id="speedSel" class="native" aria-label="Velocidade da animação">
+              <option value="slow">Lenta</option>
+              <option value="normal">Normal</option>
+              <option value="fast">Rápida</option>
+            </select>
+          </label>
+          <label class="item sub">
+            <span class="txt">Agite para rolar</span>
+            <span class="switch"><input type="checkbox" id="shakeToggle"><i></i></span>
+          </label>
+          <label class="item sub">
+            <span class="txt">Toque para rolar</span>
+            <span class="switch"><input type="checkbox" id="tapToggle"><i></i></span>
+          </label>
+          <label class="item sub">
+            <span class="txt">Permitir bloqueio de dados
+              <small>Toque num dado para travar o valor dele. Não pode ser usado junto com "Toque para rolar".</small></span>
+            <span class="switch"><input type="checkbox" id="lockToggle"><i></i></span>
+          </label>
+        </div>
+
+        <!-- Som e vibração -->
+        <button class="item head" data-sec="sound" aria-expanded="false">
+          <span class="ico" style="--i:#8b62c6"><svg viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M10 10.5h1.5L14 8.5v7l-2.5-2H10z" class="fill"/><path d="M3.5 8.5l1 1.5-1 1.5 1 1.5-1 1.5M20.5 8.5l-1 1.5 1 1.5-1 1.5 1 1.5"/></svg></span>
+          <span class="txt">Som e vibração</span><span class="chev"></span>
+        </button>
+        <div class="sec" id="sec-sound" hidden>
+          <label class="item sub"><span class="txt">Som</span><span class="switch"><input type="checkbox" id="soundToggle"><i></i></span></label>
+          <label class="item sub"><span class="txt">Vibração</span><span class="switch"><input type="checkbox" id="vibrateToggle"><i></i></span></label>
+        </div>
+
+        <!-- Salvar / Carregar -->
+        <button class="item head" data-sec="save" aria-expanded="false">
+          <span class="ico" style="--i:#cf55c6"><svg viewBox="0 0 24 24"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3"/><circle cx="12" cy="15" r="2.5"/></svg></span>
+          <span class="txt">Salvar / Carregar</span><span class="chev"></span>
+        </button>
+        <div class="sec" id="sec-save" hidden>
+          <button class="item sub" data-save="config"><span class="txt">Salvar configuração atual</span></button>
+          <button class="item sub" data-load="config"><span class="txt">Carregar / Editar configurações</span></button>
+          <button class="item sub" data-save="die"><span class="txt">Salvar um dado</span></button>
+          <button class="item sub" data-load="die"><span class="txt">Carregar / Editar um dado</span></button>
+          <div class="item sub info-row">
+            <span class="txt">Banco de dados SQLite<small id="dbInfo">Carregando…</small></span>
+          </div>
+          <button class="item sub" id="exportDb" hidden><span class="txt">Exportar banco (.sqlite)</span></button>
+          <button class="item sub" id="importDb" hidden><span class="txt">Importar banco (.sqlite)</span></button>
+          <input id="importInput" type="file" accept=".sqlite,.sqlite3,.db,application/x-sqlite3,application/vnd.sqlite3" hidden>
+        </div>
+
+        <!-- Mostrar total -->
+        <label class="item">
+          <span class="ico" style="--i:#6fae80"><svg viewBox="0 0 24 24"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><rect x="8" y="5.5" width="8" height="4" rx="1"/><circle cx="9" cy="13" r=".9" class="fill"/><circle cx="12" cy="13" r=".9" class="fill"/><circle cx="15" cy="13" r=".9" class="fill"/><circle cx="9" cy="16" r=".9" class="fill"/><circle cx="12" cy="16" r=".9" class="fill"/><circle cx="15" cy="16" r=".9" class="fill"/><circle cx="9" cy="19" r=".9" class="fill"/><circle cx="12" cy="19" r=".9" class="fill"/><circle cx="15" cy="19" r=".9" class="fill"/></svg></span>
+          <span class="txt">Mostrar total</span>
+          <span class="switch"><input type="checkbox" id="totalToggle"><i></i></span>
+        </label>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- ================= EDITOR DE FACES ================= -->
+  <dialog id="faceEditor" class="card" aria-label="Valores personalizados">
+    <div class="pager">
+      <button id="facePrev" class="nav" aria-label="Face anterior"><span></span></button>
+      <span class="pill" id="faceTitle">Valor do dado 1 de 6</span>
+      <button id="faceNext" class="nav next" aria-label="Próxima face"><span></span></button>
+    </div>
+    <div class="panel">
+      <p class="hint center" id="faceHint"></p>
+      <div class="preview" id="facePreview"></div>
+      <label class="row-field">
+        <span>Tipo de imagem</span>
+        <span class="val" id="imgTypeVal">Sem imagem</span>
+        <select id="imgTypeSel" class="native" aria-label="Tipo de imagem">
+          <option value="none">Sem imagem</option>
+          <option value="emoji">Emoji</option>
+          <option value="photo">Biblioteca de fotos</option>
+          <option value="camera">Câmera</option>
+        </select>
+      </label>
+      <div class="emoji-field" id="emojiField" hidden>
+        <input id="emojiInput" type="text" maxlength="8" placeholder="Digite ou cole um emoji 🎲" aria-label="Emoji" autocomplete="off">
+      </div>
+      <input id="photoInput" type="file" accept="image/*" hidden>
+      <input id="cameraInput" type="file" accept="image/*" capture="environment" hidden>
+      <div class="text-field">
+        <div class="text-head"><span id="textLabel">Texto do valor 1</span><span id="textCount">0/25</span></div>
+        <input id="textInput" type="text" maxlength="25" placeholder="Sem texto definido" autocomplete="off">
+      </div>
+    </div>
+    <div class="count-pill">
+      <button id="facesMinus" class="circle minus" aria-label="Menos uma face"><span></span></button>
+      <span class="pill" id="facesCount">Valores dos dados: 6</span>
+      <button id="facesPlus" class="circle plus" aria-label="Mais uma face"><span></span></button>
+    </div>
+    <div class="actions">
+      <button id="faceCancel" class="btn cancel">Cancelar</button>
+      <button id="faceSave" class="btn ok">Salvar</button>
+    </div>
+  </dialog>
+
+  <!-- ================= SALVAR / CARREGAR ================= -->
+  <dialog id="presets" class="card" aria-label="Salvar / Carregar">
+    <h3 id="presetTitle">Configurações salvas</h3>
+    <form id="presetForm" class="name-form">
+      <input id="presetName" type="text" maxlength="30" placeholder="Nome" aria-label="Nome" autocomplete="off" enterkeyhint="done">
+      <button type="submit" class="btn ok small">Salvar</button>
+    </form>
+    <div id="presetList" class="preset-list"></div>
+    <p class="hint center" id="presetEmpty">Nada salvo ainda.</p>
+    <div class="actions single"><button id="presetClose" class="btn cancel">Fechar</button></div>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>

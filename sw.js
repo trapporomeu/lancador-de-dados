@@ -1,4 +1,4 @@
-const CACHE = 'dados-v15';
+const CACHE = 'dados-v16';
 const ANDROID = /Android/i.test(self.navigator.userAgent);
 const ASSETS = [
   './', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'favicon.ico',

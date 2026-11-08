@@ -38,7 +38,8 @@
     count: 1, range: '1-6', min: 1, max: 6,
     custom: false, faces: Array.from({ length: 6 }, emptyFace),
     style: 'pips', sameColor: false, color: 'multi', pip: 'lighten', outline: false,
-    anim: 'full', speed: 'normal', shake: false, tap: true, lock: false,
+    // com "Reduzir movimento" ligado no sistema, começa em "Reduzida"; depois vale o que a pessoa escolher no app
+    anim: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'reduced' : 'full', speed: 'normal', shake: false, tap: true, lock: false,
     sound: true, vibrate: true, total: false,
   };
   const CONFIG_KEYS = ['count', 'range', 'min', 'max', 'custom', 'faces', 'style', 'sameColor', 'color', 'pip', 'outline'];
@@ -220,7 +221,7 @@
   function layout() {
     board.textContent = '';
     tiles = [];
-    for (const size of rowsFor(dice.length, innerWidth, innerHeight)) {
+    for (const size of rowsFor(dice.length, board.clientWidth || innerWidth, board.clientHeight || innerHeight)) {
       const row = el('div', 'board-row');
       for (let j = 0; j < size; j++) {
         const t = el('div', 'tile');
@@ -236,6 +237,23 @@
     updateTotal();
     label();
     tintButtons();
+    paintChrome();
+  }
+
+  // barras do sistema (relógio em cima, barra do Safari embaixo) com a cor dos dados:
+  // o Safari usa a cor de fundo dos elementos fixos e da página; Android e iOS antigos usam theme-color
+  const themeMeta = document.querySelector('meta[name="theme-color"]');
+  function paintChrome(top = dice[0]?.color, bottom) {
+    if (!top) return;
+    if (!bottom) {
+      const rows = board.children;
+      const last = rows[rows.length - 1]?.firstElementChild;
+      bottom = last ? dice[Number(last.dataset.i)]?.color || top : top;
+    }
+    board.style.backgroundColor = top;
+    document.body.style.backgroundColor = top;
+    root.style.backgroundColor = bottom; // aparece em qualquer sobra no rodapé (app instalado)
+    themeMeta?.setAttribute('content', top);
   }
 
   // cada botão da barra usa um tom mais escuro do dado que está atrás dele
@@ -377,11 +395,8 @@
     const shared = pick(MULTI);
     const result = dice.map((d, i) => (which.includes(i) ? { ...d, value: randomValue(), color: colorFor(shared) } : d));
 
-    // "Reduzir movimento" do sistema (comum no iPhone) troca a animação completa pela reduzida,
-    // em vez de cortar tudo; "Nenhuma" no app desliga de vez.
-    const systemReduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const steps = state.anim === 'none' ? 0
-      : (state.anim === 'reduced' || systemReduce) ? 1 : 3 + randInt(2);
+    // vale sempre a escolha feita no app (Completa / Reduzida / Nenhuma)
+    const steps = state.anim === 'none' ? 0 : state.anim === 'reduced' ? 1 : 3 + randInt(2);
     const step = STEP_MS[state.speed] || STEP_MS.normal;
     const totalMs = Math.max(150, steps * step + step * 1.4);
 
@@ -406,6 +421,7 @@
 
     if (navigator.vibrate) haptic(12); // no iOS um toque só, no começo
     tintButtons();
+    paintChrome();
     updateTotal();
     label();
     rolling = false;

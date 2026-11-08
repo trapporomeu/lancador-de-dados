@@ -1,9 +1,11 @@
-const CACHE = 'dados-v9';
+const CACHE = 'dados-v10';
 const ASSETS = [
   './', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'favicon.ico',
   'db-worker.js', 'lib/sqlite/sqlite3.js', 'lib/sqlite/sqlite3.wasm',
   'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
 ];
+// código do app: busca na internet primeiro (atualização aparece na hora); sem internet, usa o cache
+const CODE = /\/$|\.(html|js|css|webmanifest)$/;
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
@@ -17,16 +19,24 @@ self.addEventListener('activate', (e) => {
   );
 });
 
-// Responde do cache e atualiza em segundo plano
 self.addEventListener('fetch', (e) => {
-  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
-  e.respondWith(
-    caches.open(CACHE).then(async (cache) => {
-      const cached = await cache.match(e.request, { ignoreSearch: true });
-      const network = fetch(e.request)
-        .then((res) => { if (res.ok) cache.put(e.request, res.clone()); return res; })
-        .catch(() => cached);
-      return cached || network;
-    })
-  );
+  const url = new URL(e.request.url);
+  if (e.request.method !== 'GET' || url.origin !== location.origin) return;
+  e.respondWith(caches.open(CACHE).then(async (cache) => {
+    const cached = await cache.match(e.request, { ignoreSearch: true });
+    const network = fetch(e.request, { cache: 'no-cache' })
+      .then((res) => { if (res.ok) cache.put(e.request, res.clone()); return res; });
+
+    if (CODE.test(url.pathname)) {
+      // espera a rede no máximo 3 s; se demorar ou falhar, usa o cache
+      const timeout = new Promise((r) => setTimeout(() => r(cached), 3000));
+      try {
+        const res = await Promise.race([network, cached ? timeout : network]);
+        return res || cached || network;
+      } catch { return cached || Response.error(); }
+    }
+    // ícones, wasm etc.: cache primeiro, atualiza em segundo plano
+    network.catch(() => {});
+    return cached || network;
+  }));
 });

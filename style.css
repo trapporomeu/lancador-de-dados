@@ -54,6 +54,14 @@ button { cursor: pointer; border: 0; background: none; touch-action: manipulatio
 }
 .board-row { flex: 1; display: flex; min-height: 0; }
 
+/* app instalado no iPhone: o "inset: 0" para antes da barrinha de início e deixa uma faixa;
+   aqui a tela ocupa a altura toda do aparelho */
+@media (display-mode: standalone) {
+  html, body { height: 100lvh; }
+  body { bottom: auto; height: 100lvh; }
+  .board { bottom: auto; height: 100lvh; }
+}
+
 .tile {
   flex: 1;
   min-width: 0;

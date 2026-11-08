@@ -242,7 +242,6 @@
 
   // barras do sistema (relógio em cima, barra do Safari embaixo) com a cor dos dados:
   // o Safari usa a cor de fundo dos elementos fixos e da página; Android e iOS antigos usam theme-color
-  const themeMeta = document.querySelector('meta[name="theme-color"]');
   function paintChrome(top = dice[0]?.color, bottom) {
     if (!top) return;
     if (!bottom) {
@@ -253,7 +252,30 @@
     board.style.backgroundColor = top;
     document.body.style.backgroundColor = top;
     root.style.backgroundColor = bottom; // aparece em qualquer sobra no rodapé (app instalado)
-    themeMeta?.setAttribute('content', top);
+
+    // iOS 15–18 e Android: theme-color. Trocar a tag inteira faz o Safari reler a cor.
+    const meta = document.createElement('meta');
+    meta.name = 'theme-color';
+    meta.content = top;
+    document.querySelector('meta[name="theme-color"]')?.remove();
+    document.head.appendChild(meta);
+
+    // Safari 26: ele lê a cor de elementos fixos encostados nas bordas e só relê quando
+    // esses elementos mudam de verdade; por isso as faixas são recriadas a cada lançamento.
+    if (!STANDALONE) {
+      for (const [side, color] of [['top', top], ['bottom', bottom]]) {
+        document.querySelector(`.edge.${side}`)?.remove();
+        const strip = el('div', `edge ${side}`);
+        strip.style.backgroundColor = color;
+        strip.addEventListener('click', forwardTap);
+        document.body.appendChild(strip);
+      }
+    }
+  }
+  // um toque na faixa vale como toque no dado embaixo dela
+  function forwardTap(e) {
+    const tile = document.elementsFromPoint(e.clientX, e.clientY).find((x) => x.classList?.contains('tile'));
+    (tile || board).click();
   }
 
   // cada botão da barra usa um tom mais escuro do dado que está atrás dele
@@ -375,6 +397,12 @@
   function slide(tile, layer, ms, easing) {
     const old = tile.querySelector('.layer:last-of-type');
     tile.insertBefore(layer, tile.querySelector('.lock'));
+    // as barras do sistema acompanham cada cor que entra no giro
+    const bottomTile = board.lastElementChild?.firstElementChild;
+    if (tile === tiles[0] || tile === bottomTile) {
+      const colorOf = (t) => t?.querySelector('.layer:last-of-type')?.style.getPropertyValue('--c');
+      paintChrome(colorOf(tiles[0]), colorOf(bottomTile));
+    }
     layer.style.transformOrigin = '0 50%';
     if (old) old.style.transformOrigin = '100% 50%';
     const opts = { duration: ms, easing, fill: 'forwards' };

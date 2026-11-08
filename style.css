@@ -502,3 +502,15 @@ button { cursor: pointer; border: 0; background: none; touch-action: manipulatio
 
 .info-row { cursor: default; }
 .info-row:active { filter: none; }
+
+/* Android: desfaz os ajustes que são só do iPhone */
+html.android { -webkit-text-size-adjust: auto; text-size-adjust: auto; }
+html.android, html.android body { overscroll-behavior: auto; }
+html.android body { position: static; inset: auto; touch-action: auto; -webkit-touch-callout: default; }
+html.android .bar { padding: 0 18px; }
+html.android .scroll { overscroll-behavior: auto; padding: 8px 14px 6px; }
+html.android .card { overscroll-behavior: auto; }
+@media (display-mode: standalone) {
+  html.android, html.android body { height: 100%; }
+  html.android .board { bottom: 0; height: auto; }
+}

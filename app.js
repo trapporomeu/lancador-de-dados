@@ -1,6 +1,10 @@
 (() => {
   'use strict';
 
+  // Android fica como era antes dos ajustes feitos para o iPhone
+  const ANDROID = /Android/i.test(navigator.userAgent);
+  if (ANDROID) document.documentElement.classList.add('android');
+
   const MIN_DICE = 1;
   const MAX_DICE = 40;
   const MAX_FACES = 50;
@@ -39,7 +43,7 @@
     custom: false, faces: Array.from({ length: 6 }, emptyFace),
     style: 'pips', sameColor: false, color: 'multi', pip: 'lighten', outline: false,
     // com "Reduzir movimento" ligado no sistema, começa em "Reduzida"; depois vale o que a pessoa escolher no app
-    anim: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'reduced' : 'full', speed: 'normal', shake: false, tap: true, lock: false,
+    anim: !ANDROID && matchMedia('(prefers-reduced-motion: reduce)').matches ? 'reduced' : 'full', speed: 'normal', shake: false, tap: true, lock: false,
     sound: true, vibrate: true, total: false,
   };
   const CONFIG_KEYS = ['count', 'range', 'min', 'max', 'custom', 'faces', 'style', 'sameColor', 'color', 'pip', 'outline'];
@@ -147,7 +151,7 @@
   const root = document.documentElement;
   const SAFARI_26 = IOS && Number(/Version\/(\d+)/.exec(navigator.userAgent)?.[1]) >= 26;
   // iPhone não tem tela cheia para páginas; no app instalado ela já é cheia
-  const canFullscreen = !STANDALONE && !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+  const canFullscreen = ANDROID || !STANDALONE && !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
   const fsElement = () => document.fullscreenElement || document.webkitFullscreenElement;
   // iOS não tem navigator.vibrate; no iOS 18+ um "switch" nativo dá um toque háptico
   const canHaptic = !!navigator.vibrate || (IOS && 'switch' in document.createElement('input'));
@@ -253,6 +257,16 @@
   // o Safari usa a cor de fundo dos elementos fixos e da página; Android e iOS antigos usam theme-color
   let themeMeta;
   function paintChrome(top = dice[0]?.color, bottom) {
+    if (ANDROID) {
+      // no Android a barra do sistema fica sempre na cor escura do app
+      if (!themeMeta) {
+        themeMeta = document.createElement('meta');
+        themeMeta.name = 'theme-color';
+        themeMeta.content = '#1e1f24';
+        document.head.appendChild(themeMeta);
+      }
+      return;
+    }
     if (!top) return;
     if (!bottom) {
       const rows = board.children;
@@ -438,7 +452,8 @@
     const result = dice.map((d, i) => (which.includes(i) ? { ...d, value: randomValue(), color: colorFor(shared) } : d));
 
     // vale sempre a escolha feita no app (Completa / Reduzida / Nenhuma)
-    const steps = state.anim === 'none' ? 0 : state.anim === 'reduced' ? 1 : 3 + randInt(2);
+    const off = state.anim === 'none' || (ANDROID && matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const steps = off ? 0 : state.anim === 'reduced' ? 1 : 3 + randInt(2);
     const step = STEP_MS[state.speed] || STEP_MS.normal;
     const totalMs = Math.max(150, steps * step + step * 1.4);
 
@@ -670,13 +685,13 @@
     if (f.img) { const img = document.createElement('img'); img.src = f.img; img.alt = ''; prev.appendChild(img); }
     else if (f.emoji) prev.appendChild(el('span', 'emoji', f.emoji));
     else prev.appendChild(el('span', 'placeholder'));
-    const pending = editor.dataset.pick || '';
+    const pending = ANDROID ? '' : editor.dataset.pick || '';
     const type = f.img ? 'photo' : f.emoji ? 'emoji' : pending || 'none';
     $('imgTypeSel').value = type;
     $('imgTypeVal').textContent = f.img ? 'Foto' : f.emoji ? 'Emoji'
       : pending === 'camera' ? 'Câmera' : pending === 'photo' ? 'Biblioteca de fotos' : 'Sem imagem';
     // botões visíveis: no iOS o seletor nem sempre consegue abrir a galeria sozinho
-    $('pickRow').hidden = !(f.img || pending);
+    $('pickRow').hidden = ANDROID || !(f.img || pending);
     $('emojiField').hidden = type !== 'emoji' && !$('emojiField').dataset.forced;
     $('emojiInput').value = f.emoji;
     $('textLabel').textContent = `Texto do valor ${n}`;
@@ -976,17 +991,19 @@
   const relayout = (ms) => { clearTimeout(resizeTimer); resizeTimer = setTimeout(layout, ms); };
   addEventListener('resize', () => relayout(80));
   // no iOS o tamanho novo da tela chega um pouco depois de girar
-  addEventListener('orientationchange', () => relayout(350));
+  if (!ANDROID) {
+    addEventListener('orientationchange', () => relayout(350));
 
-  // faz o :active (botão afundando) funcionar no Safari do iOS
-  document.addEventListener('touchstart', () => {}, { passive: true });
-  // depois que o teclado do iOS fecha, a página às vezes fica deslocada
-  document.addEventListener('focusout', () => setTimeout(() => {
-    if (!(document.activeElement instanceof HTMLInputElement)) scrollTo(0, 0);
-  }, 60));
+    // faz o :active (botão afundando) funcionar no Safari do iOS
+    document.addEventListener('touchstart', () => {}, { passive: true });
+    // depois que o teclado do iOS fecha, a página às vezes fica deslocada
+    document.addEventListener('focusout', () => setTimeout(() => {
+      if (!(document.activeElement instanceof HTMLInputElement)) scrollTo(0, 0);
+    }, 60));
 
-  // pede ao navegador para não apagar os dados salvos (o Safari apaga sites pouco usados)
-  navigator.storage?.persist?.().catch(() => {});
+    // pede ao navegador para não apagar os dados salvos (o Safari apaga sites pouco usados)
+    navigator.storage?.persist?.().catch(() => {});
+  }
 
   if ('serviceWorker' in navigator) {
     addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));

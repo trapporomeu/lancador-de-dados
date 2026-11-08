@@ -1,4 +1,5 @@
-const CACHE = 'dados-v14';
+const CACHE = 'dados-v15';
+const ANDROID = /Android/i.test(self.navigator.userAgent);
 const ASSETS = [
   './', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'favicon.ico',
   'db-worker.js', 'lib/sqlite/sqlite3.js', 'lib/sqlite/sqlite3.wasm',
@@ -24,6 +25,13 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
   e.respondWith(caches.open(CACHE).then(async (cache) => {
     const cached = await cache.match(e.request, { ignoreSearch: true });
+    if (ANDROID) {
+      // Android: responde do cache e atualiza em segundo plano
+      const update = fetch(e.request)
+        .then((res) => { if (res.ok) cache.put(e.request, res.clone()); return res; })
+        .catch(() => cached);
+      return cached || update;
+    }
     const network = fetch(e.request, { cache: 'no-cache' })
       .then((res) => { if (res.ok) cache.put(e.request, res.clone()); return res; });
 

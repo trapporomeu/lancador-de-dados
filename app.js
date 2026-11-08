@@ -8,6 +8,8 @@
     // instalado no Android abre em tela cheia: sem faixa branca atrás da barrinha de gestos
     document.querySelector('link[rel="manifest"]').href = 'manifest-android.webmanifest';
   }
+  // lido ao abrir, antes de entrar em tela cheia (depois disso a consulta muda de resposta)
+  const ANDROID_INSTALLED = ANDROID && !matchMedia('(display-mode: browser)').matches;
 
   const MIN_DICE = 1;
   const MAX_DICE = 40;
@@ -555,8 +557,7 @@
     $('outlineToggle').checked = state.outline;
     $('fullscreenToggle').checked = !!fsElement();
     // o app instalado no Android já abre em tela cheia, então a opção não faria nada lá
-    const alwaysFull = ANDROID && matchMedia('(display-mode: fullscreen)').matches && !fsElement();
-    $('fullscreenToggle').closest('.item').hidden = !canFullscreen || alwaysFull;
+    $('fullscreenToggle').closest('.item').hidden = !canFullscreen || ANDROID_INSTALLED;
 
     $('animSel').value = state.anim;
     $('animVal').textContent = textOf($('animSel'));
@@ -994,7 +995,20 @@
   });
 
   let resizeTimer;
-  const relayout = (ms) => { clearTimeout(resizeTimer); resizeTimer = setTimeout(layout, ms); };
+  // nunca refaz a tela no meio de um giro: o resultado iria parar em dados que já saíram da tela
+  const relayout = (ms) => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => { if (rolling) relayout(80); else layout(); }, ms);
+  };
+
+  // app instalado no Android: tela cheia no toque, para sumir a faixa branca da barrinha de gestos.
+  // Vale também para quem instalou antes, sem precisar reinstalar. Ao voltar de outro app, o toque seguinte refaz.
+  if (ANDROID_INSTALLED) {
+    addEventListener('pointerup', () => {
+      if (fsElement() || document.querySelector('dialog[open]') || !root.requestFullscreen) return;
+      root.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+    }, { capture: true, passive: true });
+  }
   addEventListener('resize', () => relayout(80));
   // no iOS o tamanho novo da tela chega um pouco depois de girar
   if (!ANDROID) {

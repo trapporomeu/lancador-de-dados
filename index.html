@@ -17,6 +17,22 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <!-- iOS 26 no Safari: o app só abre pela Tela de Início -->
+  <section id="iosGate" class="gate" hidden>
+    <div class="gate-box">
+      <img src="icons/icon-180.png" alt="" width="84" height="84">
+      <h1>Como acessar</h1>
+      <p>No iOS 26, o Dados funciona pela Tela de Início.</p>
+      <ol>
+        <li>Toque em <b>•••</b> na barra do Safari e depois em <b>Compartilhar</b>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3.5M8 7l4-4 4 4M7 11H5.5v9.5h13V11H17"/></svg></li>
+        <li>Toque em <b>Adicionar à Tela de Início</b>. Se não aparecer, toque em <b>Ver Mais</b> para encontrar.</li>
+        <li>Deixe <b>Abrir como App Web</b> ligado e toque em <b>Adicionar</b>.</li>
+        <li>Abra o <b>Dados</b> pelo ícone na sua Tela de Início.</li>
+      </ol>
+    </div>
+  </section>
+
   <!-- Tela inicial: cada retângulo é um dado -->
   <main id="board" class="board" aria-label="Dados"></main>
 

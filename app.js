@@ -154,6 +154,14 @@
   const needsMotionPermission = typeof DeviceMotionEvent !== 'undefined'
     && typeof DeviceMotionEvent.requestPermission === 'function';
 
+  // iOS 26: no Safari o app não abre, só mostra como adicionar à Tela de Início.
+  // Aberto pelo ícone da Tela de Início (STANDALONE), funciona normalmente.
+  if (SAFARI_26 && !STANDALONE) {
+    document.body.classList.add('gated');
+    $('iosGate').hidden = false;
+    return;
+  }
+
   // ================= TELA INICIAL =================
 
   // divide a tela em retângulos o mais quadrados possível

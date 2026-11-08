@@ -54,6 +54,40 @@ button { cursor: pointer; border: 0; background: none; touch-action: manipulatio
 }
 .board-row { flex: 1; display: flex; min-height: 0; }
 
+/* iOS 26 no Safari: instruções no lugar do app */
+.gate {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+  overflow-y: auto;
+  background: #1e1f24;
+  color: #fff;
+}
+.gate[hidden], .gated :is(.board, .total, .bar) { display: none; }
+.gate-box { width: min(100%, 420px); text-align: center; }
+.gate img { display: block; margin: 0 auto 18px; border-radius: 20px; }
+.gate h1 { margin: 0 0 8px; font-size: 1.7rem; font-weight: 600; }
+.gate p { margin: 0 0 24px; color: #b9bac1; line-height: 1.4; }
+.gate ol { margin: 0; padding: 0; list-style: none; counter-reset: step; text-align: left; }
+.gate li { position: relative; min-height: 34px; padding-left: 48px; margin-bottom: 18px; line-height: 1.4; counter-increment: step; }
+.gate li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: -3px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #2f7cf6;
+  font-weight: 600;
+}
+.gate li svg { width: 21px; height: 21px; margin-left: 2px; vertical-align: -4px; fill: none; stroke: #6eaaff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
 /* faixas finas nas bordas: o Safari usa a cor delas para pintar a barra do relógio e a de baixo */
 .edge {
   position: fixed;

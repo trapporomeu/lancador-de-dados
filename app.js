@@ -3,7 +3,11 @@
 
   // Android fica como era antes dos ajustes feitos para o iPhone
   const ANDROID = /Android/i.test(navigator.userAgent);
-  if (ANDROID) document.documentElement.classList.add('android');
+  if (ANDROID) {
+    document.documentElement.classList.add('android');
+    // instalado no Android abre em tela cheia: sem faixa branca atrás da barrinha de gestos
+    document.querySelector('link[rel="manifest"]').href = 'manifest-android.webmanifest';
+  }
 
   const MIN_DICE = 1;
   const MAX_DICE = 40;
@@ -550,7 +554,9 @@
     $('pipVal').textContent = PIPS[state.pip].name;
     $('outlineToggle').checked = state.outline;
     $('fullscreenToggle').checked = !!fsElement();
-    $('fullscreenToggle').closest('.item').hidden = !canFullscreen;
+    // o app instalado no Android já abre em tela cheia, então a opção não faria nada lá
+    const alwaysFull = ANDROID && matchMedia('(display-mode: fullscreen)').matches && !fsElement();
+    $('fullscreenToggle').closest('.item').hidden = !canFullscreen || alwaysFull;
 
     $('animSel').value = state.anim;
     $('animVal').textContent = textOf($('animSel'));

@@ -1,7 +1,7 @@
-const CACHE = 'dados-v16';
+const CACHE = 'dados-v18';
 const ANDROID = /Android/i.test(self.navigator.userAgent);
 const ASSETS = [
-  './', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'favicon.ico',
+  './', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'manifest-android.webmanifest', 'favicon.ico',
   'db-worker.js', 'lib/sqlite/sqlite3.js', 'lib/sqlite/sqlite3.wasm',
   'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
 ];

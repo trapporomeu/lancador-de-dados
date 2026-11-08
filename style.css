@@ -249,11 +249,11 @@ button { cursor: pointer; border: 0; background: none; touch-action: manipulatio
 .round:disabled { background: rgba(0, 0, 0, .18); background: color-mix(in srgb, var(--under, #4fb0d4) 86%, #000); cursor: default; }
 .round:disabled svg { opacity: .35; }
 .round:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-.round svg { width: 31px; height: 31px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.round svg { width: 36px; height: 36px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .round svg .fill { fill: currentColor; stroke: none; }
 .round svg .dim { opacity: .75; }
 .round svg .dimmer { opacity: .55; }
-#rollBtn svg { width: 46px; height: 46px; }
+#rollBtn svg { width: 54px; height: 54px; }
 
 /* ================= MENU ================= */
 .sheet {

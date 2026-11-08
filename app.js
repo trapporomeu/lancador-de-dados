@@ -145,6 +145,7 @@
     || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); // iPad se apresenta como Mac
   const STANDALONE = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   const root = document.documentElement;
+  const SAFARI_26 = IOS && Number(/Version\/(\d+)/.exec(navigator.userAgent)?.[1]) >= 26;
   // iPhone não tem tela cheia para páginas; no app instalado ela já é cheia
   const canFullscreen = !STANDALONE && !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
   const fsElement = () => document.fullscreenElement || document.webkitFullscreenElement;
@@ -242,6 +243,7 @@
 
   // barras do sistema (relógio em cima, barra do Safari embaixo) com a cor dos dados:
   // o Safari usa a cor de fundo dos elementos fixos e da página; Android e iOS antigos usam theme-color
+  let themeMeta;
   function paintChrome(top = dice[0]?.color, bottom) {
     if (!top) return;
     if (!bottom) {
@@ -253,12 +255,16 @@
     document.body.style.backgroundColor = top;
     root.style.backgroundColor = bottom; // aparece em qualquer sobra no rodapé (app instalado)
 
-    // iOS 15–18 e Android: theme-color. Trocar a tag inteira faz o Safari reler a cor.
-    const meta = document.createElement('meta');
-    meta.name = 'theme-color';
-    meta.content = top;
-    document.querySelector('meta[name="theme-color"]')?.remove();
-    document.head.appendChild(meta);
+    // Android e iOS até o 18 usam theme-color. No Safari 26 a tag fica de fora de propósito,
+    // para ele pintar as barras com as faixas abaixo e o fundo da página.
+    if (!SAFARI_26) {
+      if (!themeMeta) {
+        themeMeta = document.createElement('meta');
+        themeMeta.name = 'theme-color';
+        document.head.appendChild(themeMeta);
+      }
+      themeMeta.content = top;
+    }
 
     // Safari 26: ele lê a cor de elementos fixos encostados nas bordas e só relê quando
     // esses elementos mudam de verdade; por isso as faixas são recriadas a cada lançamento.

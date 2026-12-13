@@ -10,3 +10,7 @@ desktop.ini
 *.sqlite
 *.sqlite3
 *.db
+
+# Pasta montada para publicar (GitHub Pages)
+_site/
+node_modules/
